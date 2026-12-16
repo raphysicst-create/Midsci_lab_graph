@@ -8,6 +8,7 @@
      → dist/<slug>.html (실험별 단일 오프라인 HTML)
   3. dist/index.html (실험 선택 화면, 학년·단원순 정렬)
   4. dist/total.html (전 실험을 한 파일에 내장한 단일 파일 모음)
+  5. dist/hub-manifest.json (실험 허브가 읽는 실험 목록)
 
 사용법:  py build.py            # 전체 빌드
         py build.py <slug>     # 해당 config만 빌드 (index.html은 항상 재생성)
@@ -321,6 +322,43 @@ def build_total(template, cfgs):
     (DIST / "total.html").write_text(total_html(template, cfgs), encoding="utf-8")
 
 
+# 실험 허브가 읽는 목록 파일 — 실험별 앱 주소와 근거 위키 페이지만 담는다.
+# 성취기준·교과서 활동 연결은 허브의 대응표(사람이 확정)가 맡으므로 여기서 추정하지 않는다.
+HUB_BASE_URL = "https://raphysicst-create.github.io/Midsci_lab_graph/"
+
+
+def hub_manifest(cfgs):
+    """dist/hub-manifest.json 문자열 (hub-manifest/v1). 생성 시각을 넣지 않아 재빌드해도 같다."""
+    one_line = lambda s: " ".join(str(s).split())
+    items = [{
+        "id": c["slug"],
+        "title": one_line(c["title"]),
+        "grade": c["grade"],
+        "unit": c["unit"],
+        "summary": " · ".join(one_line(line) for line in str(c["summary"]).split("\n") if line.strip()),
+        "wiki": c.get("wiki"),
+        "path": f"dist/{c['slug']}.html",
+        "embed": True,
+    } for c in cfgs]
+    manifest = {
+        "schema": "hub-manifest/v1",
+        "project": "graph_apps",
+        "base_url": HUB_BASE_URL,
+        "notes": {
+            "standards": "성취기준·교과서 활동 연결은 허브 대응표에서 정한다(이 파일에는 없음).",
+            "unit": "config의 단원 표기 그대로(교과서별 단원 번호).",
+            "path": "base_url 뒤에 붙이면 실험 앱이 열린다. iframe 삽입 가능.",
+        },
+        "item_count": len(items),
+        "items": items,
+    }
+    return json.dumps(manifest, ensure_ascii=False, indent=1) + "\n"
+
+
+def build_hub_manifest(cfgs):
+    (DIST / "hub-manifest.json").write_text(hub_manifest(cfgs), encoding="utf-8")
+
+
 def main():
     only = sys.argv[1] if len(sys.argv) > 1 else None
     template = assemble_template()
@@ -337,7 +375,8 @@ def main():
         built += 1
     build_index(cfgs)
     build_total(template, cfgs)
-    print(f"완료: 앱 {built}개 빌드, index.html·total.html 갱신 (전체 config {len(cfgs)}개)")
+    build_hub_manifest(cfgs)
+    print(f"완료: 앱 {built}개 빌드, index.html·total.html·hub-manifest.json 갱신 (전체 config {len(cfgs)}개)")
 
 
 if __name__ == "__main__":

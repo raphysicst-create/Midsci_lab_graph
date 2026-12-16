@@ -225,6 +225,25 @@ def test_artifacts_match_sources():
         f"dist/index.html이 재조립 결과와 다름 — {rebuild}"
     assert (ROOT / "dist" / "total.html").read_text(encoding="utf-8") == build.total_html(template, cfgs), \
         f"dist/total.html이 재조립 결과와 다름 — {rebuild}"
+    assert (ROOT / "dist" / "hub-manifest.json").read_text(encoding="utf-8") == build.hub_manifest(cfgs), \
+        f"dist/hub-manifest.json이 재조립 결과와 다름 — {rebuild}"
+
+
+def test_hub_manifest():
+    """허브 목록 파일: 실험 전부·순서 유지, 주소가 실제 dist 파일, 줄바꿈 없는 제목."""
+    cfgs = [json.loads(p.read_text(encoding="utf-8"))
+            for p in sorted((ROOT / "configs").glob("*.json"))]
+    m = json.loads(build.hub_manifest(cfgs))
+    assert m["schema"] == "hub-manifest/v1" and m["project"] == "graph_apps"
+    assert m["base_url"].startswith("https://") and m["base_url"].endswith("/")
+    assert m["item_count"] == len(m["items"]) == len(cfgs)
+    assert [i["id"] for i in m["items"]] == [c["slug"] for c in cfgs]
+    for item in m["items"]:
+        assert (ROOT / item["path"]).is_file(), item["path"]
+        assert "\n" not in item["title"] and "\n" not in item["summary"]
+        assert "standards" not in item   # 성취기준 연결은 허브 대응표 몫
+    multi = next(c for c in cfgs if "\n" in c["title"])
+    assert next(i for i in m["items"] if i["id"] == multi["slug"])["title"] == " ".join(multi["title"].split())
 
 
 def main():
